@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Car Dodge Game</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            margin: 0;
+            text-align: center;
+            font-family: Arial, sans-serif;
+            background: #222;
+            color: white;
+            overflow: hidden;
+        }
+
+        #gameCanvas {
+            background: gray;
+            display: none;
+            margin: auto;
+            border: 4px solid white;
+            touch-action: none;
+        }
+
+        #menu, #gameOverScreen {
+            margin-top: 80px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            margin: 10px;
+            cursor: pointer;
+        }
+
+        #controls {
+            display: none;
+            position: fixed;
+            bottom: 60px;
+            width: 100%;
+        }
+
+        .controlBtn {
+            font-size: 30px;
+            padding: 15px 30px;
+            margin: 20px;
+        }
+
+        #credit {
+            position: fixed;
+            bottom: 8px;
+            width: 100%;
+            text-align: center;
+            font-size: 14px;
+            color: #ccc;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+<div id="menu">
+    <h1>🚗 Car Dodge Game</h1>
+    <input type="text" id="playerName" placeholder="Enter your name">
+    <br>
+    <button onclick="startGame()">Start Game</button>
+    <p>🏆 High Score: <span id="highScoreDisplay">0</span></p>
+</div>
+
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<div id="controls">
+    <button class="controlBtn" onclick="moveLeft()">⬅</button>
+    <button class="controlBtn" onclick="moveRight()">➡</button>
+</div>
+
+<div id="gameOverScreen" style="display:none;">
+    <h1>💥 Game Over</h1>
+    <h2 id="finalScore"></h2>
+    <button onclick="restartGame()">Restart</button>
+</div>
+
+<div id="credit">Created by Tejas S M</div>
+
+<!-- Sounds -->
+<audio id="pointSound" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-score-interface-217.wav"></audio>
+<audio id="crashSound" src="https://assets.mixkit.co/sfx/preview/mixkit-car-crash-with-smashed-glass-1542.wav"></audio>
+<audio id="bgMusic" src="https://assets.mixkit.co/music/preview/mixkit-game-level-music-689.mp3" loop></audio>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const carImg = new Image();
+carImg.src = "https://i.imgur.com/7Qx7Q1B.png";
+
+const enemyImg = new Image();
+enemyImg.src = "https://i.imgur.com/Z6X9F9P.png";
+
+const lanes = [60, 150, 240, 330];
+let carLane = 1;
+let enemyLane = 2;
+let enemyY = -100;
+let speed = 5;
+let score = 0;
+let highScore = localStorage.getItem("carHighScore") || 0;
+let playerName = "";
+
+document.getElementById("highScoreDisplay").innerText = highScore;
+
+const pointSound = document.getElementById("pointSound");
+const crashSound = document.getElementById("crashSound");
+const bgMusic = document.getElementById("bgMusic");
+
+function startGame() {
+    playerName = document.getElementById("playerName").value || "Player";
+    document.getElementById("menu").style.display = "none";
+    canvas.style.display = "block";
+    document.getElementById("controls").style.display = "block";
+    bgMusic.play();
+    resetGame();
+    requestAnimationFrame(updateGame);
+}
+
+function resetGame() {
+    carLane = 1;
+    enemyLane = Math.floor(Math.random() * 4);
+    enemyY = -100;
+    speed = 5;
+    score = 0;
+}
+
+function restartGame() {
+    document.getElementById("gameOverScreen").style.display = "none";
+    canvas.style.display = "block";
+    document.getElementById("controls").style.display = "block";
+    bgMusic.play();
+    resetGame();
+    requestAnimationFrame(updateGame);
+}
+
+function moveLeft() { if (carLane > 0) carLane--; }
+function moveRight() { if (carLane < 3) carLane++; }
+
+document.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") moveLeft();
+    if (e.key === "ArrowRight") moveRight();
+});
+
+function drawRoad() {
+    ctx.fillStyle = "gray";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 5;
+    [120, 210, 300].forEach(x => {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 600);
+        ctx.stroke();
+    });
+}
+
+function updateGame() {
+    drawRoad();
+    let carX = lanes[carLane];
+    let enemyX = lanes[enemyLane];
+    enemyY += speed;
+
+    if (enemyY > canvas.height) {
+        enemyY = -100;
+        enemyLane = Math.floor(Math.random() * 4);
+        score++;
+        speed += 0.3;
+        pointSound.play();
+    }
+
+    ctx.drawImage(carImg, carX - 20, 500, 40, 80);
+    ctx.drawImage(enemyImg, enemyX - 20, enemyY, 40, 80);
+
+    ctx.fillStyle = "black";
+    ctx.font = "20px Arial";
+    ctx.fillText(playerName + " Score: " + score, 10, 25);
+
+    if (carLane === enemyLane && enemyY > 420 && enemyY < 580) {
+        crashSound.play();
+        bgMusic.pause();
+        endGame();
+        return;
+    }
+
+    requestAnimationFrame(updateGame);
+}
+
+function endGame() {
+    canvas.style.display = "none";
+    document.getElementById("controls").style.display = "none";
+    document.getElementById("gameOverScreen").style.display = "block";
+    document.getElementById("finalScore").innerText = playerName + "'s Score: " + score;
+
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem("carHighScore", highScore);
+    }
+
+    saveScoreToSheet(playerName, score);
+}
+
+function saveScoreToSheet(name, score) {
+  fetch("https://sheetdb.io/api/v1/814mjvhzwpwve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      data: [{
+        Name: name,
+        Score: score,
+        Time: new Date().toLocaleString(),
+        Device: navigator.userAgent
+      }]
+    })
+  });
+}
+</script>
+
+</body>
+</html>
